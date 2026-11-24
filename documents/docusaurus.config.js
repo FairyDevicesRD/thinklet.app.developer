@@ -77,6 +77,11 @@ const config = {
             label: 'App SDK',
             position: 'right',
           },
+          {
+            href: 'https://thinklet-fairydevices.discourse.group/',
+            label: 'Community',
+            position: 'right',
+          },
         ],
       },
       footer: {
@@ -131,6 +136,10 @@ const config = {
               {
                 label: 'GitHub',
                 href: 'https://github.com/FairyDevicesRD',
+              },
+              {
+                label: 'Community',
+                href: 'https://thinklet-fairydevices.discourse.group/',
               },
             ],
           },
