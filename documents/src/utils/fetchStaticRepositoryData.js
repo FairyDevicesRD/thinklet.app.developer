@@ -45,6 +45,27 @@ async function fetchGitHubRepositories(accountName) {
     .map((repo) => ({ ...repo, repos: "github.com" }));
 }
 
+// 一覧APIにはライセンス情報が含まれないため、プロジェクトごとに取得する
+async function fetchGitLabLicense(projectId) {
+  try {
+    const { data: project } = await axios.get(
+      `https://gitlab.com/api/v4/projects/${projectId}`,
+      { params: { license: true } }
+    );
+    const url = project.license?.html_url || project.license_url;
+    if (!project.license?.name || !url) {
+      return null;
+    }
+    return { key: project.license.key, name: project.license.name, url };
+  } catch (error) {
+    console.error(
+      `Failed to fetch license for GitLab project ${projectId}:`,
+      error.message
+    );
+    return null;
+  }
+}
+
 // GitLabのプロジェクトを、表示側が参照するGitHubのリポジトリーと同じ形に揃える
 async function fetchGitLabRepositories(accountName) {
   const response = await axios.get(
@@ -52,9 +73,13 @@ async function fetchGitLabRepositories(accountName) {
     { params: { visibility: "public", topic: "thinklet", per_page: 100 } }
   );
 
-  return response.data
-    .filter((project) => project.topics && project.topics.includes("thinklet"))
-    .map((project) => ({
+  const projects = response.data.filter(
+    (project) => project.topics && project.topics.includes("thinklet")
+  );
+
+  const repositories = [];
+  for (const project of projects) {
+    repositories.push({
       id: `gitlab.com:${project.id}`,
       name: project.path,
       full_name: project.path_with_namespace,
@@ -70,11 +95,12 @@ async function fetchGitLabRepositories(accountName) {
           ? new URL(project.namespace.avatar_url, "https://gitlab.com").href
           : null,
       },
-      // 一覧APIではライセンス情報を取得できない
-      license: null,
+      license: await fetchGitLabLicense(project.id),
       ogImage: project.avatar_url || null,
       repos: "gitlab.com",
-    }));
+    });
+  }
+  return repositories;
 }
 
 async function fetchRepositoriesFromAccount(account) {
