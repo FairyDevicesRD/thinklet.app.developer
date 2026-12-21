@@ -63,7 +63,13 @@ async function fetchGitLabRepositories(accountName) {
       topics: project.topics,
       pushed_at: project.last_activity_at,
       updated_at: project.last_activity_at,
-      owner: { login: accountName },
+      owner: {
+        login: accountName,
+        // namespaceのavatar_urlはホスト名なしの相対パスで返ることがある
+        avatar_url: project.namespace?.avatar_url
+          ? new URL(project.namespace.avatar_url, "https://gitlab.com").href
+          : null,
+      },
       // 一覧APIではライセンス情報を取得できない
       license: null,
       ogImage: project.avatar_url || null,

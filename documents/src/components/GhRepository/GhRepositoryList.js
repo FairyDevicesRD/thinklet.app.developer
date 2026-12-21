@@ -4,6 +4,12 @@ const GhRepositoryList = ({ item }) => {
   // プレビュー画像のフォールバックURLはGitHub専用
   const isGitHub = (item.repos || "github.com") === "github.com";
   const displayName = item.name || item.full_name.split("/")[1];
+  // カードのアイコン: プロジェクトのアバターがあればそれを、なければユーザーアイコンを使う
+  const cardIcon = item.ogImage
+    ? { src: item.ogImage, alt: `Avatar of ${displayName}` }
+    : item.owner?.avatar_url
+      ? { src: item.owner.avatar_url, alt: `Avatar of ${item.owner.login}` }
+      : null;
   return (
     <tr key={item.id || item.node_id || item.full_name}>
       <td>{item.description}</td>
@@ -33,10 +39,14 @@ const GhRepositoryList = ({ item }) => {
           ) : (
             // GitLabではリポジトリーごとのOG画像がないため、同じ大きさのカードを表示する
             <span className={styles.previewCard}>
-              {item.ogImage && (
+              <span className={styles.previewCardText}>
+                <span className={styles.previewCardName}>{displayName}</span>
+                <span className={styles.previewCardHost}>{item.repos}</span>
+              </span>
+              {cardIcon && (
                 <img
-                  src={item.ogImage}
-                  alt={`Avatar of ${displayName}`}
+                  src={cardIcon.src}
+                  alt={cardIcon.alt}
                   className={styles.previewCardAvatar}
                   loading="lazy"
                   onError={(e) => {
@@ -44,8 +54,6 @@ const GhRepositoryList = ({ item }) => {
                   }}
                 />
               )}
-              <span className={styles.previewCardName}>{displayName}</span>
-              <span className={styles.previewCardHost}>{item.repos}</span>
             </span>
           )}
         </a>
