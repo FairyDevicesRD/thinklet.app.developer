@@ -3,6 +3,7 @@ import styles from "./styles.module.css";
 const GhRepositoryList = ({ item }) => {
   // プレビュー画像のフォールバックURLはGitHub専用
   const isGitHub = (item.repos || "github.com") === "github.com";
+  const displayName = item.name || item.full_name.split("/")[1];
   return (
     <tr key={item.id || item.node_id || item.full_name}>
       <td>{item.description}</td>
@@ -14,27 +15,40 @@ const GhRepositoryList = ({ item }) => {
       <td>{new Date(item.pushed_at).toLocaleDateString()}</td>
       <td>{convertLicense(item)}</td>
       <td>
-        {(isGitHub || item.ogImage) && (
-          <a href={item.html_url} target="_blank" rel="noopener noreferrer">
+        <a href={item.html_url} target="_blank" rel="noopener noreferrer">
+          {isGitHub ? (
             <img
               src={
                 item.ogImage ||
                 `https://raw.githubusercontent.com/${item.full_name}/${item.defaultBranch}/.github/social-preview.png`
               }
-              alt={`Preview of ${item.name || item.full_name.split("/")[1]}`}
+              alt={`Preview of ${displayName}`}
               className={styles.previewImage}
               loading="lazy"
               onError={(e) => {
                 e.target.onerror = null;
-                if (isGitHub) {
-                  e.target.src = `https://opengraph.githubassets.com/1/${item.full_name}`;
-                } else {
-                  e.target.style.display = "none";
-                }
+                e.target.src = `https://opengraph.githubassets.com/1/${item.full_name}`;
               }}
             />
-          </a>
-        )}
+          ) : (
+            // GitLabではリポジトリーごとのOG画像がないため、同じ大きさのカードを表示する
+            <span className={styles.previewCard}>
+              {item.ogImage && (
+                <img
+                  src={item.ogImage}
+                  alt={`Avatar of ${displayName}`}
+                  className={styles.previewCardAvatar}
+                  loading="lazy"
+                  onError={(e) => {
+                    e.target.style.display = "none";
+                  }}
+                />
+              )}
+              <span className={styles.previewCardName}>{displayName}</span>
+              <span className={styles.previewCardHost}>{item.repos}</span>
+            </span>
+          )}
+        </a>
       </td>
     </tr>
   );
