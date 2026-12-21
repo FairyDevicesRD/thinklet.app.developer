@@ -42,10 +42,6 @@ jobs:
           path: documents/src/utils/zennArticlesCache.json
           key: zenn-articles-${{ github.run_id }}
 
-      - name: Set accounts env from constants
-        run: node src/utils/setAccountsEnv.js >> $GITHUB_ENV
-        working-directory: ./documents
-
       - name: Restore GitHub repo cache
         uses: actions/cache/restore@v6
         with:
@@ -55,7 +51,7 @@ jobs:
             github-repos-
 
       - name: Fetch static repository data
-        run: bun run src/utils/fetchStaticRepositoryData.js --selfAccounts ${{ env.REPO_SELF_ACCOUNTS }} --otherAccounts ${{ env.REPO_OTHER_ACCOUNTS }}
+        run: bun run src/utils/fetchStaticRepositoryData.js
         working-directory: ./documents
 
       - name: Save GitHub repo cache

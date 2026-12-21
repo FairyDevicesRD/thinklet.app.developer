@@ -3,10 +3,12 @@ import Translate from "@docusaurus/Translate";
 import staticSelfRepoData from "../../utils/staticRepoData.json";
 import staticOtherRepoData from "../../utils/staticOtherRepoData.json";
 import styles from "./styles.module.css";
-import accounts from "../../constants/accounts";
+import accountsModule from "../../constants/accounts";
 import AccountRepositoriesTable from "./AccountRepositoriesTable";
 
-const { selfAccounts, otherAccounts } = accounts;
+const { accounts } = accountsModule;
+const selfAccounts = accounts.filter((account) => account.kind === "self");
+const otherAccounts = accounts.filter((account) => account.kind === "other");
 
 export default function HomepageUsages() {
   const MORE_REPOS_URL = "https://github.com/topics/thinklet";
