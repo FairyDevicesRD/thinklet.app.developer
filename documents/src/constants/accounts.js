@@ -24,6 +24,10 @@ const accounts = [
     name: "nogiro",
     repos: "gitlab.com",
   },
+  {
+    kind: "other",
+    name: "yujif",
+  },
 ];
 
 module.exports = { accounts };
