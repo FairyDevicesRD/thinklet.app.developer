@@ -12,8 +12,8 @@ $ bun install
 # ZennのRSSフィードからpublication内の記事情報を取得します。
 $ ZENN_PUBLICATION_NAME=<publication-name> bun run fetch-zenn-articles
 # THINKLETアプリOSSの情報を取得します。
-# selfAccounts: 自社組織 otherAccounts: パートナー組織・個人アカウント(カンマ区切りで複数指定)
-$ bun run fetch-repository --selfAccounts FairyDevicesRD --otherAccounts playbox-dev,function-transportation,tokoroten
+# 取得対象のアカウント(GitHub/GitLab)はsrc/constants/accounts.jsで管理しています。
+$ bun run fetch-repository
 $ bun run start
 ```
 
@@ -23,7 +23,7 @@ $ bun run start
 # ZennのRSSフィードからpublication内の記事情報を取得します。
 $ ZENN_PUBLICATION_NAME=<publication-name> bun run fetch-zenn-articles
 # THINKLETアプリOSSの情報を取得します。
-# selfAccounts: 自社組織 otherAccounts: パートナー組織・個人アカウント(カンマ区切りで複数指定)
-$ bun run fetch-repository --selfAccounts FairyDevicesRD --otherAccounts playbox-dev,function-transportation,tokoroten
+# 取得対象のアカウント(GitHub/GitLab)はsrc/constants/accounts.jsで管理しています。
+$ bun run fetch-repository
 $ bun run build
 ```

@@ -1,7 +1,6 @@
 // @ts-check
 import { themes as prismThemes } from 'prism-react-renderer';
-const { selfAccounts, otherAccounts } = require('./src/constants/accounts');
-  
+
 /** @type {import('@docusaurus/types').Config} */
 const config = {
   title: 'THINKLET App Developer',

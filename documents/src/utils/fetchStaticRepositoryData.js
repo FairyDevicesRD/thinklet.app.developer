@@ -2,7 +2,9 @@ const axios = require("axios");
 const cheerio = require("cheerio");
 const fs = require("fs");
 const path = require("path");
-const minimist = require("minimist");
+const { accounts } = require("../constants/accounts");
+
+const DEFAULT_REPOS = "github.com";
 
 const CACHE_FILE = path.join(__dirname, "githubRepoCache.json");
 
@@ -27,24 +29,97 @@ function saveCache(cache) {
   }
 }
 
-async function fetchRepositoriesFromAccount(accountName) {
+async function fetchGitHubRepositories(accountName) {
+  const { data: accountInfo } = await axios.get(
+    `https://api.github.com/users/${accountName}`
+  );
+  const reposUrl =
+    accountInfo.type === "Organization"
+      ? `https://api.github.com/orgs/${accountName}/repos?per_page=100`
+      : `https://api.github.com/users/${accountName}/repos?per_page=100`;
+
+  const response = await axios.get(reposUrl);
+
+  return response.data
+    .filter((repo) => repo.topics && repo.topics.includes("thinklet"))
+    .map((repo) => ({ ...repo, repos: "github.com" }));
+}
+
+// 一覧APIにはライセンス情報が含まれないため、プロジェクトごとに取得する
+async function fetchGitLabLicense(projectId) {
   try {
-    const { data: accountInfo } = await axios.get(
-      `https://api.github.com/users/${accountName}`
+    const { data: project } = await axios.get(
+      `https://gitlab.com/api/v4/projects/${projectId}`,
+      { params: { license: true } }
     );
-    const reposUrl =
-      accountInfo.type === "Organization"
-        ? `https://api.github.com/orgs/${accountName}/repos?per_page=100`
-        : `https://api.github.com/users/${accountName}/repos?per_page=100`;
-
-    const response = await axios.get(reposUrl);
-
-    return response.data.filter(
-      (repo) => repo.topics && repo.topics.includes("thinklet")
-    );
+    const url = project.license?.html_url || project.license_url;
+    if (!project.license?.name || !url) {
+      return null;
+    }
+    return { key: project.license.key, name: project.license.name, url };
   } catch (error) {
     console.error(
-      `Failed to fetch repositories for ${accountName}:`,
+      `Failed to fetch license for GitLab project ${projectId}:`,
+      error.message
+    );
+    return null;
+  }
+}
+
+// GitLabのプロジェクトを、表示側が参照するGitHubのリポジトリーと同じ形に揃える
+async function fetchGitLabRepositories(accountName) {
+  const response = await axios.get(
+    `https://gitlab.com/api/v4/users/${encodeURIComponent(accountName)}/projects`,
+    { params: { visibility: "public", topic: "thinklet", per_page: 100 } }
+  );
+
+  const projects = response.data.filter(
+    (project) => project.topics && project.topics.includes("thinklet")
+  );
+
+  const repositories = [];
+  for (const project of projects) {
+    repositories.push({
+      id: `gitlab.com:${project.id}`,
+      name: project.path,
+      full_name: project.path_with_namespace,
+      html_url: project.web_url,
+      description: project.description,
+      topics: project.topics,
+      pushed_at: project.last_activity_at,
+      updated_at: project.last_activity_at,
+      owner: {
+        login: accountName,
+        // namespaceのavatar_urlはホスト名なしの相対パスで返ることがある
+        avatar_url: project.namespace?.avatar_url
+          ? new URL(project.namespace.avatar_url, "https://gitlab.com").href
+          : null,
+      },
+      license: await fetchGitLabLicense(project.id),
+      ogImage: project.avatar_url || null,
+      repos: "gitlab.com",
+    });
+  }
+  return repositories;
+}
+
+async function fetchRepositoriesFromAccount(account) {
+  const repos = account.repos || DEFAULT_REPOS;
+  try {
+    switch (repos) {
+      case "github.com":
+        return await fetchGitHubRepositories(account.name);
+      case "gitlab.com":
+        return await fetchGitLabRepositories(account.name);
+      default:
+        console.error(
+          `未対応のreposが指定されました: ${repos} (${account.name})`
+        );
+        return [];
+    }
+  } catch (error) {
+    console.error(
+      `Failed to fetch repositories for ${account.name} (${repos}):`,
       error.message
     );
     return [];
@@ -66,53 +141,32 @@ async function fetchOgImageForRepo(repoFullName) {
 }
 
 
+async function fetchStaticRepositoryData(accounts) {
+  const selfAccounts = accounts.filter((account) => account.kind === "self");
+  const otherAccounts = accounts.filter((account) => account.kind === "other");
+  const describe = (list) =>
+    list.map((account) => `${account.repos || DEFAULT_REPOS}/${account.name}`);
 
-// --- 引数パース ---
-const argv = minimist(process.argv.slice(2), {
-  string: [
-    "selfAccounts",
-    "otherAccounts",
-  ],
-  default: {
-    selfAccounts: "FairyDevicesRD",
-    otherAccounts: "",
+  if (selfAccounts.length === 0) {
+    console.warn("警告: kindがselfのアカウントがありません。自社アカウントのリポジトリは取得されません。");
   }
-});
+  if (otherAccounts.length === 0) {
+    console.warn("警告: kindがotherのアカウントがありません。他社/個人アカウントのリポジトリは取得されません。");
+  }
 
-const ALLOWED_OPTIONS = ["selfAccounts", "otherAccounts"];
-const unknownOptions = Object.keys(argv).filter(
-  (key) => key !== "_" && !ALLOWED_OPTIONS.includes(key)
-);
-if (unknownOptions.length > 0) {
-  console.error(
-    `エラー: 未知のオプションが指定されました: ${unknownOptions.map((o) => `--${o}`).join(", ")}\n` +
-    "使用可能なオプション: --selfAccounts, --otherAccounts"
-  );
-  process.exit(1);
-}
-
-const parseAccountList = (v) =>
-  typeof v === "string" ? v.split(",").map((s) => s.trim()).filter(Boolean) : [];
-const selfAccounts = parseAccountList(argv.selfAccounts);
-const otherAccounts = parseAccountList(argv.otherAccounts);
-
-if (selfAccounts.length === 0) {
-  console.warn("警告: selfAccountsが空です。自社アカウントのリポジトリは取得されません。");
-}
-if (otherAccounts.length === 0) {
-  console.warn("警告: otherAccountsが空です。他社/個人アカウントのリポジトリは取得されません。");
-}
-
-async function fetchStaticRepositoryData(selfAccounts, otherAccounts) {
-
-  console.log("Fetching repositories for self accounts:", selfAccounts);
-  console.log("Fetching repositories for other accounts:", otherAccounts);
+  console.log("Fetching repositories for self accounts:", describe(selfAccounts));
+  console.log("Fetching repositories for other accounts:", describe(otherAccounts));
 
   const cache = loadCache();
   let selfRepos = [];
   let otherRepos = [];
 
   async function processRepo(repo) {
+    // OG画像の取得はGitHub専用。GitLabは一覧APIの値をそのまま使う
+    if (repo.repos !== "github.com") {
+      return repo;
+    }
+
     const cacheKey = repo.full_name;
     const cachedData = cache[cacheKey];
 
@@ -167,7 +221,7 @@ async function fetchStaticRepositoryData(selfAccounts, otherAccounts) {
   }
 }
 
-fetchStaticRepositoryData(selfAccounts, otherAccounts).catch((error) => {
+fetchStaticRepositoryData(accounts).catch((error) => {
   console.error("Error in staticRepoData:", error);
   process.exit(1);
 });
