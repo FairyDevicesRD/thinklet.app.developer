@@ -30,6 +30,7 @@ const config = {
     },
   },
   themes: ['@docusaurus/theme-mermaid'],
+  clientModules: ['./src/clientModules/d3Transition.js'],
 
   presets: [
     [
